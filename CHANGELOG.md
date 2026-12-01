@@ -12,6 +12,10 @@
 
 ### Pending Fixed
 
+### v14.61.3 - 2026-12-01
+
+- :arrow_up: Update Core Deps
+
 ### v14.61.2 - 2026-11-24
 
 - :rocket: Update Validator Demo to automatically prettify XML and GeoJSON
