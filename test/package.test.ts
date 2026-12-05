@@ -467,3 +467,29 @@ test(`MissionArchive: Testing Export`, async () => {
 
     await pkg.destroy();
 });
+
+test(`DataPackage CoT Parsing: addFile path`, async () => {
+    const pkg = new DataPackage();
+
+    await pkg.addFile(Buffer.from('root'), { name: 'iconset.xml', path: 'iconset.xml' });
+    await pkg.addFile(Buffer.from('nested'), { name: 'icon.svg', path: 'Group/Sub/icon.svg' });
+
+    assert.deepEqual(pkg.contents.map((c) => c._attributes.zipEntry), [
+        'iconset.xml',
+        'Group/Sub/icon.svg'
+    ]);
+
+    await assert.rejects(pkg.addFile(Buffer.from('x'), { name: 'x', path: '../x' }), /relative path/);
+    await assert.rejects(pkg.addFile(Buffer.from('x'), { name: 'x', path: '/x' }), /relative path/);
+    await assert.rejects(pkg.addFile(Buffer.from('x'), { name: 'x', path: 'a/../../x' }), /relative path/);
+
+    const out = await pkg.finalize();
+    const parsed = await DataPackage.parse(out, { cleanup: false });
+
+    assert.deepEqual(await parsed.files(), new Set(['iconset.xml', 'Group/Sub/icon.svg']));
+    assert.equal(String(await parsed.getFileBuffer('iconset.xml')), 'root');
+    assert.equal(String(await parsed.getFileBuffer('Group/Sub/icon.svg')), 'nested');
+
+    await parsed.destroy();
+    await pkg.destroy();
+});

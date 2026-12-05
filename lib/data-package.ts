@@ -520,12 +520,14 @@ export class DataPackage {
      * @param opts - Options
      * @param opts.uid - Optional UID for the File, a UUID will be generated if not supplied
      * @param opts.name - Filename for the file
+     * @param opts.path - Optional path of the file within the Package, defaults to `<uid>/<name>`
      * @param opts.ignore - Should the file be ignore, defaults to false
      * @param opts.attachment - Should the file be associated as an attachment to a CoT. If so this should contain the UID of the CoT
      */
     async addFile(file: Readable | Buffer | string, opts: {
         uid?: string;
         name: string;
+        path?: string;
         ignore?: boolean;
         attachment?: string;
     }): Promise<void> {
@@ -533,10 +535,15 @@ export class DataPackage {
         opts.ignore ??= false;
 
         const uid = opts.uid ?? crypto.randomUUID();
+        const zipEntry = opts.path === undefined ? `${uid}/${opts.name}` : path.posix.normalize(opts.path);
 
-        this.#addContent(`${uid}/${opts.name}`, opts.attachment || uid, opts.name, opts.ignore);
-        await fsp.mkdir(`${this.path}/raw/${uid}/`, { recursive: true });
-        await fsp.writeFile(`${this.path}/raw/${uid}/${opts.name}`, file)
+        if (path.posix.isAbsolute(zipEntry) || zipEntry === '.' || zipEntry === '..' || zipEntry.startsWith('../') || zipEntry.endsWith('/')) {
+            throw new Err(400, null, 'File path must be a relative path within the Data Package');
+        }
+
+        this.#addContent(zipEntry, opts.attachment || uid, opts.name, opts.ignore);
+        await fsp.mkdir(path.dirname(`${this.path}/raw/${zipEntry}`), { recursive: true });
+        await fsp.writeFile(`${this.path}/raw/${zipEntry}`, file)
     }
 
     /**

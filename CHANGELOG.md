@@ -12,6 +12,10 @@
 
 ### Pending Fixed
 
+### v14.62.0 - 2026-12-05
+
+- :tada: `DataPackage.addFile` accepts a `path` to place a file anywhere within the Package, including its root
+
 ### v14.61.3 - 2026-12-01
 
 - :arrow_up: Update Core Deps
