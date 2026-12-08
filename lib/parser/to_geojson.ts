@@ -29,6 +29,7 @@ import Color from '../utils/color.js';
 import { jsonClone, toNumber } from '../utils/util.js';
 import Type2525 from '../utils/2525.js';
 import { chatHierarchy } from '../utils/chat.js';
+import { videoUrl } from '../utils/video.js';
 import JSONCoT from '../types/types.js'
 import CoT from '../cot.js';
 
@@ -243,6 +244,9 @@ export async function to_geojson(
         if (raw.event.detail.__video.ConnectionEntry) {
             feat.properties.video.connection = raw.event.detail.__video.ConnectionEntry._attributes;
         }
+
+        const url = videoUrl(feat.properties.video);
+        if (url) feat.properties.video.url = url;
     }
 
     if (raw.event.detail.__geofence) {

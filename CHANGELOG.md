@@ -12,6 +12,10 @@
 
 ### Pending Fixed
 
+### v14.63.0 - 2026-12-08
+
+- :rocket: `to_geojson` normalizes `video.url` to a playable URL, rebuilding the scheme-less `url` ATAK writes for RTSP & UDP aliases from its `ConnectionEntry`
+
 ### v14.62.0 - 2026-12-05
 
 - :tada: `DataPackage.addFile` accepts a `path` to place a file anywhere within the Package, including its root
