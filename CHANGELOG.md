@@ -12,6 +12,10 @@
 
 ### Pending Fixed
 
+### v14.65.0 - 2026-12-10
+
+- :rocket: Support parsing `start`, `time`, `stale` values if they are ISO dates in `normalize_geojson`
+
 ### v14.64.0 - 2026-12-10
 
 - :arrow_up: Update `@tak-ps/xml-js` to 3.0.0; truncated XML is still reported as `Malformed XML: unclosed element`
