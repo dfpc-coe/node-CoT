@@ -215,17 +215,17 @@ test('normalize_geojson - Keeps caller supplied time, start and stale', async ()
             title: "Staging Area",
             time: "2026-01-01T00:00:00.000Z",
             start: "2026-01-01T00:05:00.000Z",
-            stale: "2027-01-01T00:00:00.000Z"
+            stale: "2099-01-01T00:00:00.000Z"
         },
         geometry: { "coordinates": [-108.2982, 39.0833], "type": "Point" },
     });
 
     assert.equal(feat.properties.time, "2026-01-01T00:00:00.000Z");
     assert.equal(feat.properties.start, "2026-01-01T00:05:00.000Z");
-    assert.equal(feat.properties.stale, "2027-01-01T00:00:00.000Z");
+    assert.equal(feat.properties.stale, "2099-01-01T00:00:00.000Z");
 
     const cot = await CoTParser.from_geojson(feat);
-    assert.equal(cot.raw.event._attributes.stale, "2027-01-01T00:00:00.000Z");
+    assert.equal(cot.raw.event._attributes.stale, "2099-01-01T00:00:00.000Z");
 });
 
 test('normalize_geojson - Defaults stale to one hour when missing', async () => {
@@ -244,4 +244,69 @@ test('normalize_geojson - Defaults stale to one hour when missing', async () => 
         new Date(feat.properties.stale).getTime() - new Date(feat.properties.time).getTime(),
         60 * 60 * 1000
     );
+});
+
+test('normalize_geojson - Normalizes offset timestamps to UTC', async () => {
+    const feat = await CoTParser.normalize_geojson({
+        type: "Feature",
+        properties: {
+            stale: "2099-01-01T00:00:00-07:00"
+        },
+        geometry: { "coordinates": [-108.2982, 39.0833], "type": "Point" },
+    });
+
+    assert.equal(feat.properties.stale, "2099-01-01T07:00:00.000Z");
+});
+
+test('normalize_geojson - Ignores time properties that are not ISO timestamps', async () => {
+    const before = Date.now();
+
+    for (const properties of [
+        { time: "Trail 12", start: "5", stale: "March 7" },
+        { time: "2020", start: "2019-05-01", stale: "2099-06-01" },
+        { time: 1767225600000, start: null, stale: 1234 },
+        { time: "", start: "2026-13-45T00:00:00Z", stale: "2099-01-01 00:00:00" }
+    ]) {
+        const feat = await CoTParser.normalize_geojson({
+            type: "Feature",
+            properties,
+            geometry: { "coordinates": [-108.2982, 39.0833], "type": "Point" },
+        });
+
+        const time = new Date(feat.properties.time).getTime();
+        assert.ok(time >= before && time <= Date.now());
+        assert.equal(feat.properties.start, feat.properties.time);
+        assert.equal(new Date(feat.properties.stale).getTime() - time, 60 * 60 * 1000);
+        assert.deepEqual(feat.properties.metadata, properties);
+    }
+});
+
+test('normalize_geojson - Replaces a stale that has already passed', async () => {
+    const feat = await CoTParser.normalize_geojson({
+        type: "Feature",
+        properties: {
+            time: "2020-01-01T00:00:00.000Z",
+            start: "2020-01-01T00:00:00.000Z",
+            stale: "2020-01-01T01:00:00.000Z"
+        },
+        geometry: { "coordinates": [-108.2982, 39.0833], "type": "Point" },
+    });
+
+    assert.equal(feat.properties.time, "2020-01-01T00:00:00.000Z");
+    assert.equal(feat.properties.start, "2020-01-01T00:00:00.000Z");
+    assert.ok(new Date(feat.properties.stale).getTime() >= Date.now() + 59 * 60 * 1000);
+});
+
+test('normalize_geojson - Keeps stale after a future start', async () => {
+    const feat = await CoTParser.normalize_geojson({
+        type: "Feature",
+        properties: {
+            start: "2099-01-01T00:00:00.000Z",
+            stale: "2098-01-01T00:00:00.000Z"
+        },
+        geometry: { "coordinates": [-108.2982, 39.0833], "type": "Point" },
+    });
+
+    assert.equal(feat.properties.start, "2099-01-01T00:00:00.000Z");
+    assert.equal(feat.properties.stale, "2099-01-01T01:00:00.000Z");
 });
