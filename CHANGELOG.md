@@ -12,6 +12,8 @@
 
 ### Pending Fixed
 
+### v14.64.0 - 2026-12-10
+
 - :arrow_up: Update `@tak-ps/xml-js` to 3.0.0; truncated XML is still reported as `Malformed XML: unclosed element`
 - :tada: `to_geojson` returns detail elements NodeCoT does not model as `properties.extensions` when called with `{ extensions: true }` or a list of element names, and `from_geojson` writes `properties.extensions` back into `<detail>`
 
