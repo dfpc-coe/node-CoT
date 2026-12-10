@@ -34,7 +34,7 @@
         "@openaddresses/batch-error": "^2.4.0",
         "@orbat-mapper/convert-symbology": "^2.0.0",
         "@sinclair/typebox": "^0.34.0",
-        "@tak-ps/xml-js": "^2.0.0",
+        "@tak-ps/xml-js": "^3.0.0",
         "@turf/destination": "^7.2.0",
         "@turf/ellipse": "^7.0.0",
         "@turf/helpers": "^7.0.0",

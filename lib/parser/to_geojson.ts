@@ -30,6 +30,7 @@ import { jsonClone, toNumber } from '../utils/util.js';
 import Type2525 from '../utils/2525.js';
 import { chatHierarchy } from '../utils/chat.js';
 import { videoUrl } from '../utils/video.js';
+import { readExtensions } from '../utils/extensions.js';
 import JSONCoT from '../types/types.js'
 import CoT from '../cot.js';
 
@@ -47,6 +48,14 @@ export interface ToGeoJSONOptions {
      * as the GeoJSON type property in place of a generic CoT Atom type
      */
     normalize2525?: boolean;
+
+    /**
+     * Return detail elements that NodeCoT does not model as `properties.extensions`,
+     * keyed by element name in the same compact form as `cot.raw.event.detail`
+     *
+     * `true` returns every unmodelled element, an array only the named elements
+     */
+    extensions?: boolean | string[];
 }
 
 /**
@@ -691,6 +700,11 @@ export async function to_geojson(
         feat.properties['marker-color'] = spot.as_hex();
         feat.properties['marker-opacity'] = spot.as_opacity() / 255;
         delete feat.properties.icon;
+    }
+
+    if (opts.extensions !== undefined && opts.extensions !== false) {
+        const extensions = readExtensions(raw.event.detail, opts.extensions);
+        if (extensions) feat.properties.extensions = extensions;
     }
 
     feat.properties.metadata = cot.metadata;

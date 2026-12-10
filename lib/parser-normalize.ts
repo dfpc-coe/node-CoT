@@ -56,21 +56,8 @@ export function normalizeBooleanAttributeValues(input: unknown): void {
 }
 
 /**
- * xml-js leaves a circular `_parent` reference on every element that is still
- * open when the input ends
+ * xml-js throws the sax error for input that ends before the root is closed
  */
-export function hasUnclosedElements(input: unknown): boolean {
-    if (Array.isArray(input)) {
-        return input.some((value) => hasUnclosedElements(value));
-    }
-
-    if (!isRecord(input)) {
-        return false;
-    }
-
-    if ('_parent' in input) {
-        return true;
-    }
-
-    return Object.values(input).some((value) => hasUnclosedElements(value));
+export function isUnclosedError(err: unknown): boolean {
+    return err instanceof Error && /^(?:Unclosed root tag|Unexpected end)/.test(err.message);
 }

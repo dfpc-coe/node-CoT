@@ -17,7 +17,7 @@ import type {
 import {
     InputFeature,
 } from './types/feature.js';
-import { hasUnclosedElements, normalizeBooleanAttributeValues } from './parser-normalize.js';
+import { isUnclosedError, normalizeBooleanAttributeValues } from './parser-normalize.js';
 import JSONCoT, { Detail } from './types/types.js'
 import CoT from './cot.js';
 import type { CoTOptions } from './cot.js';
@@ -202,12 +202,11 @@ export class CoTParser {
         try {
             parsed = xml2js(str, { compact: true });
         } catch (err) {
+            if (isUnclosedError(err)) {
+                throw new Err(400, null, 'Malformed XML: unclosed element');
+            }
             console.error(`Failed to parse CoT XML: ${str}`);
             throw err;
-        }
-
-        if (hasUnclosedElements(parsed)) {
-            throw new Err(400, null, 'Malformed XML: unclosed element');
         }
 
         normalizeBooleanAttributeValues(parsed);
@@ -233,12 +232,11 @@ export class CoTParser {
         try {
             parsed = xml2js(str, { compact: true });
         } catch (err) {
+            if (isUnclosedError(err)) {
+                throw new Err(400, null, 'Malformed XML: unclosed element');
+            }
             console.error(`Failed to parse CoT XML Document: ${str}`);
             throw err;
-        }
-
-        if (hasUnclosedElements(parsed)) {
-            throw new Err(400, null, 'Malformed XML: unclosed element');
         }
 
         normalizeBooleanAttributeValues(parsed);

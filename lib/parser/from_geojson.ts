@@ -18,6 +18,7 @@ import Type2525 from '../utils/2525.js';
 import PointOnFeature from '@turf/point-on-feature';
 import Util, { jsonClone } from '../utils/util.js';
 import Color from '../utils/color.js';
+import { writeExtensions } from '../utils/extensions.js';
 import JSONCoT from '../types/types.js'
 import CoT from '../cot.js';
 import type { CoTOptions } from '../cot.js';
@@ -602,6 +603,10 @@ export async function from_geojson(
             cot.event.point._attributes.lat = centre.geometry.coordinates[1];
             cot.event.point._attributes.hae = 0.0;
         }
+    }
+
+    if (feature.properties.extensions) {
+        writeExtensions(cot.event.detail, jsonClone(feature.properties.extensions));
     }
 
     const newcot = new CoT(cot, opts);
