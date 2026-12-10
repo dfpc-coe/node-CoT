@@ -80,12 +80,18 @@ export async function normalize_geojson(
 
     feature.properties.remarks = remarks;
 
-    feature.properties.time = new Date().toISOString();
-    feature.properties.start = new Date().toISOString();
+    const now = new Date();
+    const time = iso_date(props.time) || now;
+    const start = iso_date(props.start) || now;
 
-    const stale = new Date();
-    stale.setHours(stale.getHours() + 1);
-    feature.properties.stale = stale;
+    let stale = iso_date(props.stale);
+    if (!stale || stale <= now || stale <= start) {
+        stale = new Date(Math.max(now.getTime(), start.getTime()) + 60 * 60 * 1000);
+    }
+
+    feature.properties.time = time.toISOString();
+    feature.properties.start = start.toISOString();
+    feature.properties.stale = stale.toISOString();
 
     feature.properties.center = PointOnFeature(feature).geometry.coordinates.slice(0, 3);
 
@@ -97,4 +103,16 @@ export async function normalize_geojson(
 
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     return feature as Static<typeof Feature>;
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
+
+/**
+ * Parse a full ISO 8601 timestamp, ignoring any other value
+ */
+function iso_date(value: unknown): Date | undefined {
+    if (typeof value !== 'string' || !ISO_DATE.test(value)) return undefined;
+
+    const date = new Date(value);
+    return isNaN(date.getTime()) ? undefined : date;
 }
