@@ -182,6 +182,9 @@ export const Properties = Type.Object({
     'fill': Type.Optional(Type.String()),
     'fill-opacity': Type.Optional(Type.Number({ minimum: 0, maximum: 1 })),
     metadata: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
+    extensions: Type.Optional(Type.Record(Type.String(), Type.Unknown(), {
+        description: 'Detail elements that NodeCoT does not model, keyed by element name in xml-js compact form (_attributes, _text & child elements)'
+    })),
     archived: Type.Optional(Type.Boolean({
         description: 'Presence of the detail.archive tag - instructs the TAK client to locally archive this feature'
     })),
