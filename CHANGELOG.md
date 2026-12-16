@@ -12,6 +12,10 @@
 
 ### Pending Fixed
 
+### v14.65.1 - 2026-12-15
+
+- :bug: `from_geojson` adds the `.png` extension to iconset paths that do not have an image extension so that TAK clients can find the icon
+
 ### v14.65.0 - 2026-12-10
 
 - :rocket: Support parsing `start`, `time`, `stale` values if they are ISO dates in `normalize_geojson`

@@ -456,3 +456,33 @@ test('CoTParser.from_geojson - Event Link Attribute survives a round trip', asyn
 
     assert.equal(feat.properties.links![0].event, '09efeffb-b248-4c9d-859e-d9be352b19a2');
 });
+
+test('CoTParser.from_geojson - iconsetpath', async () => {
+    const uid = 'ec114d2e-0693-4779-920a-b311ae75d655';
+
+    const icons: Array<[string, string]> = [
+        [`${uid}/EMS/Chest Pain`, `${uid}/EMS/Chest Pain.png`],
+        [`${uid}:EMS/Chest Pain`, `${uid}/EMS/Chest Pain.png`],
+        [`${uid}/Ambulance`, `${uid}/Ambulance.png`],
+        [`${uid}/Fire/Engine 1.5`, `${uid}/Fire/Engine 1.5.png`],
+        [`${uid}/EMS/Chest Pain.png`, `${uid}/EMS/Chest Pain.png`],
+        [`${uid}:EMS/Chest Pain.png`, `${uid}/EMS/Chest Pain.png`],
+        [`${uid}/EMS/Chest Pain.JPG`, `${uid}/EMS/Chest Pain.JPG`],
+        ['COT_MAPPING_2525C/a-f/a-f-G', 'COT_MAPPING_2525C/a-f/a-f-G'],
+        ['COT_MAPPING_SPOTMAP/b-m-p-s-m/-65536', 'COT_MAPPING_SPOTMAP/b-m-p-s-m/-65536'],
+        ['base64://iVBORw0KGgo=', 'base64://iVBORw0KGgo='],
+        ['a-f-G-U-C', 'a-f-G-U-C'],
+        ['911 Alert', '911 Alert'],
+    ];
+
+    for (const [icon, expected] of icons) {
+        const cot = await CoTParser.from_geojson({
+            id: '123',
+            type: 'Feature',
+            properties: { type: 'a-f-G', callsign: 'Icon', icon },
+            geometry: { type: 'Point', coordinates: [-108.83, 39.19] }
+        });
+
+        assert.equal(cot.raw.event.detail?.usericon?._attributes?.iconsetpath, expected, icon);
+    }
+});

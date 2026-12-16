@@ -25,6 +25,23 @@ import type { CoTOptions } from '../cot.js';
 
 const ELLIPSE_TYPES = new Set(['u-d-c-c', 'u-r-b-c-c', 'u-d-c-e']);
 
+const ICON_EXTENSION = /\.(png|jpe?g|gif|bmp|webp|svg)$/i;
+
+/**
+ * Normalize an icon reference to the `<iconset uid>/<group>/<filename>` form TAK clients look up.
+ * Clients match on the exact filename, so an iconset path without an image extension is given `.png`
+ */
+function iconsetpath(icon: string): string {
+    if (icon.startsWith('COT_MAPPING_') || icon.includes('://')) return icon;
+
+    // Web Rendering uses a ":" between the iconset and the icon
+    const path = icon.replaceAll(':', '/');
+
+    if (!path.includes('/') || ICON_EXTENSION.test(path)) return path;
+
+    return `${path}.png`;
+}
+
 /**
  * Return an CoT Message given a GeoJSON Feature
  *
@@ -369,17 +386,7 @@ export async function from_geojson(
     }
 
     if (feature.properties.icon) {
-        // Web Rendering uses a ":", to avoid issues we support it on input and normalize it to a "/"
-        if (feature.properties.icon.includes(':')) {
-            feature.properties.icon = feature.properties.icon
-                .split(':').join('/')
-
-            if (!feature.properties.icon.endsWith('.png')) {
-                feature.properties.icon += '.png';
-            }
-        }
-
-        cot.event.detail.usericon = { _attributes: { iconsetpath: feature.properties.icon } }
+        cot.event.detail.usericon = { _attributes: { iconsetpath: iconsetpath(feature.properties.icon) } }
     }
 
     if (feature.properties.mission) {
