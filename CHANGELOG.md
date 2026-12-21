@@ -12,6 +12,8 @@
 
 ### Pending Fixed
 
+### v14.65.2 - 2026-12-21
+
 - :bug: Remove the `a-f-G` default from `InputFeature` `properties.type` so that an untyped Polygon or LineString validated with schema defaults is converted to `u-d-f` by `from_geojson` and not to a marker with a companion shape
 
 ### v14.65.1 - 2026-12-15
