@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CoTParser } from '../index.js';
+import { Value } from '@sinclair/typebox/value';
+import type { Static } from '@sinclair/typebox';
+import { CoTParser, Feature } from '../index.js';
 
 test('CoTParser.from_geojson - Point', async () => {
     const geo = await CoTParser.from_geojson({
@@ -485,4 +487,21 @@ test('CoTParser.from_geojson - iconsetpath', async () => {
 
         assert.equal(cot.raw.event.detail?.usericon?._attributes?.iconsetpath, expected, icon);
     }
+});
+
+test('CoTParser.from_geojson - schema defaults do not assign a type to an untyped Polygon', async () => {
+    const feat = Value.Default(Feature.InputFeature, {
+        type: 'Feature',
+        properties: { metadata: { CODE: 'A1' } },
+        geometry: {
+            type: 'Polygon',
+            coordinates: [[[-108.5, 39.0], [-108.4, 39.0], [-108.4, 39.1], [-108.5, 39.0]]]
+        }
+    }) as Static<typeof Feature.InputFeature>;
+
+    assert.equal(feat.properties.type, undefined);
+
+    const cot = await CoTParser.from_geojson(feat);
+    assert.equal(cot.raw.event._attributes.type, 'u-d-f');
+    assert.equal(cot.raw.event.detail?.shape, undefined);
 });

@@ -292,8 +292,9 @@ export const Feature = Type.Object({
 })
 
 export const InputProperties = Type.Partial(Type.Composite([
-    Type.Omit(Properties, ['stale']),
+    Type.Omit(Properties, ['stale', 'type']),
     Type.Object({
+        type: Type.String(),
         stale: Type.Union([Type.Integer(), Type.String()])
     })
 ]))
