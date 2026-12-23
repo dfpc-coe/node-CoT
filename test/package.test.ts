@@ -91,6 +91,9 @@ test('DataPackage: refuses paths outside the Package', async () => {
         await assert.rejects(pkg.getFileBuffer('../../../etc/hostname'), /must stay within the Data Package/);
         await assert.rejects(pkg.hash('../../../etc/hostname'), /must stay within the Data Package/);
 
+        await assert.rejects(pkg.addFile(Buffer.from('escaped'), { name: '../../../../tmp/node-cot-escape.txt' }), /relative path within the Data Package|must stay within the Data Package/);
+        assert.deepEqual(pkg.contents, []);
+
         const cot = await CoTParser.from_geojson({
             id: '../../escape',
             type: 'Feature',

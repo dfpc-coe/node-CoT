@@ -575,7 +575,7 @@ export class DataPackage {
         opts.ignore ??= false;
 
         const uid = opts.uid ?? crypto.randomUUID();
-        const zipEntry = opts.path === undefined ? `${uid}/${opts.name}` : path.posix.normalize(opts.path);
+        const zipEntry = path.posix.normalize(opts.path ?? `${uid}/${opts.name}`);
 
         if (path.posix.isAbsolute(zipEntry) || zipEntry === '.' || zipEntry === '..' || zipEntry.startsWith('../') || zipEntry.endsWith('/')) {
             throw new Err(400, null, 'File path must be a relative path within the Data Package');

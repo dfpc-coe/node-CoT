@@ -12,9 +12,13 @@
 
 ### Pending Fixed
 
+### v14.66.1 - 2026-12-22
+
+- :bug: `DataPackage.addFile` normalizes the default `<uid>/<name>` path the same way as an explicit `path`, so a `name` containing `../` segments is resolved before it is checked and recorded in the Manifest - reported by @beartester34
+
 ### v14.66.0 - 2026-12-22
 
-- :bug: `DataPackage` refuses ZIP entries, Manifest `zipEntry` values, file paths, CoT UIDs and Package UIDs that would resolve outside of the Package's working directory - previously a crafted Data Package could read or write files elsewhere on disk
+- :bug: `DataPackage` refuses ZIP entries, Manifest `zipEntry` values, file paths, CoT UIDs and Package UIDs that would resolve outside of the Package's working directory - previously a crafted Data Package could read or write files elsewhere on disk - reported by @beartester34
 - :arrow_up: Build & document with TypeScript 7 alone, replacing `typedoc` with `typedoc-ts7`
 - :bug: Fix lint errors in the GeoJSON date normalization that failed `npm test`
 
