@@ -18,7 +18,7 @@ import Type2525 from '../utils/2525.js';
 import PointOnFeature from '@turf/point-on-feature';
 import Util, { jsonClone } from '../utils/util.js';
 import Color from '../utils/color.js';
-import { writeExtensions } from '../utils/extensions.js';
+import { isXMLName, writeExtensions } from '../utils/extensions.js';
 import JSONCoT from '../types/types.js'
 import CoT from '../cot.js';
 import type { CoTOptions } from '../cot.js';
@@ -370,6 +370,10 @@ export async function from_geojson(
     }
 
     if (feature.properties.flow) {
+        for (const name of Object.keys(feature.properties.flow)) {
+            if (!isXMLName(name)) throw new Err(400, null, `Invalid Flow Tag: "${name}" is not a valid XML name`);
+        }
+
         cot.event.detail['_flow-tags_'] = { _attributes: { ...feature.properties.flow } }
     }
 

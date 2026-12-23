@@ -601,3 +601,10 @@ test(`DataPackage CoT Parsing: addFile path`, async () => {
     await parsed.destroy();
     await pkg.destroy();
 });
+
+test('DataPackage Parsing: a failed parse removes its temporary input', async () => {
+    await assert.rejects(DataPackage.parse(Buffer.from('this is not a zip file'), { name: 'note.nodecotleak' }));
+
+    const left = (await fsp.readdir(os.tmpdir())).filter((entry) => entry.endsWith('.nodecotleak'));
+    assert.deepEqual(left, []);
+});

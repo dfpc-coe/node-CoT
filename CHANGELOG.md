@@ -12,6 +12,12 @@
 
 ### Pending Fixed
 
+### v14.66.2 - 2026-12-22
+
+- :bug: `from_geojson` refuses a `flow` tag and `to_proto` refuses `metadata` whose names are not valid XML names - previously such a name was written into the CoT as-is and could add elements or a second event
+- :bug: `DataPackage.parse` removes its working directory and temporary input when parsing fails - previously every failed parse of a Buffer or stream left a copy of the input in the temp directory
+- :bug: `to_geojson` returns a 400 when `attachment_list` hashes are not a JSON Array and drops entries that are not strings
+
 ### v14.66.1 - 2026-12-22
 
 - :bug: `DataPackage.addFile` normalizes the default `<uid>/<name>` path the same way as an explicit `path`, so a `name` containing `../` segments is resolved before it is checked and recorded in the Manifest - reported by @beartester34

@@ -267,8 +267,16 @@ export async function to_geojson(
     }
 
     if (raw.event.detail.attachment_list) {
-        // oxlint-disable-next-line typescript/no-unsafe-assignment
-        feat.properties.attachments = JSON.parse(raw.event.detail.attachment_list._attributes.hashes);
+        let hashes: unknown;
+        try {
+            hashes = JSON.parse(raw.event.detail.attachment_list._attributes.hashes);
+        } catch (err) {
+            throw new Err(400, err instanceof Error ? err : new Error(String(err)), 'attachment_list hashes must be a JSON Array');
+        }
+
+        if (!Array.isArray(hashes)) throw new Err(400, null, 'attachment_list hashes must be a JSON Array');
+
+        feat.properties.attachments = hashes.filter((hash): hash is string => typeof hash === 'string');
     }
 
     if (raw.event.detail.image) {

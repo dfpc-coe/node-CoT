@@ -135,3 +135,44 @@ test('FlowTags - resetFlow only removes TAK-Server tags in Proto', async () => {
     assert.equal((flowTags?.['custom-node'] as { _text?: string } | undefined)?._text, 'keep-me-too', 'protobuf preserves custom node flow tags');
     assert.equal(typeof flowTags?.[`NodeCoT-${pkg.version}`], 'string', 'protobuf retains a current NodeCoT flow tag');
 });
+
+test('from_geojson - refuses a flow tag that is not a valid XML name', async () => {
+    await assert.rejects(
+        CoTParser.from_geojson({
+            id: 'flow-injection',
+            type: 'Feature',
+            properties: {
+                flow: { 'x="1"/><marti><dest callsign="VICTIM"/></marti><_flow-tags_ a': 'v' }
+            },
+            geometry: { type: 'Point', coordinates: [0, 0] }
+        }),
+        /Invalid Flow Tag/
+    );
+});
+
+test('to_proto - refuses metadata that is not a valid XML name', async () => {
+    const cot = await CoTParser.from_geojson({
+        id: 'metadata-injection',
+        type: 'Feature',
+        properties: {
+            metadata: { 'a/></metadata><marti><dest callsign="VICTIM"/></marti><metadata><b': {} }
+        },
+        geometry: { type: 'Point', coordinates: [0, 0] }
+    });
+
+    await assert.rejects(CoTParser.to_proto(cot), /Invalid Metadata/);
+
+    cot.metadata = { ok: { _attributes: { 'a="1"><x b': 'v' } } };
+    await assert.rejects(CoTParser.to_proto(cot), /not a valid XML name/);
+});
+
+function attachmentXML(hashes: string): string {
+    return `<event version="2.0" uid="attach" type="a-f-G" how="m-g" time="2026-12-23T00:00:00Z" start="2026-12-23T00:00:00Z" stale="2027-12-23T00:00:00Z"><point lat="1" lon="1" hae="0" ce="1" le="1"/><detail><attachment_list hashes='${hashes}'/></detail></event>`;
+}
+
+test('to_geojson - attachment_list hashes must be a JSON Array of strings', async () => {
+    await assert.rejects(CoTParser.to_geojson(CoTParser.from_xml(attachmentXML('{"a":"b"}'))), /must be a JSON Array/);
+
+    const feat = await CoTParser.to_geojson(CoTParser.from_xml(attachmentXML('["abc", 5, null]')));
+    assert.deepEqual(feat.properties.attachments, ['abc']);
+});

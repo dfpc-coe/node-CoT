@@ -24,13 +24,21 @@ export function isReservedDetail(name: string): boolean {
     return RESERVED.has(name);
 }
 
+/**
+ * Element & attribute names are written into XML as-is, so a name that is
+ * not a valid XML name would change the structure of the document
+ */
+export function isXMLName(name: string): boolean {
+    return XML_NAME.test(name) && !UNSUPPORTED.has(name);
+}
+
 function assertName(name: string, path: string): void {
-    if (!XML_NAME.test(name) || UNSUPPORTED.has(name)) {
+    if (!isXMLName(name)) {
         throw new Err(400, null, `Invalid Extension: "${name}" is not a valid XML name (${path})`);
     }
 }
 
-function assertElement(element: unknown, path: string): void {
+export function assertElement(element: unknown, path: string): void {
     if (Array.isArray(element)) {
         for (const [i, entry] of element.entries()) {
             if (Array.isArray(entry)) throw new Err(400, null, `Invalid Extension: nested array (${path}[${i}])`);

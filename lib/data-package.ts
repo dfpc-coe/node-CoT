@@ -96,6 +96,7 @@ async function materializeDataPackageInput(
 ): Promise<{
     path: string;
     parsedName: string;
+    temporary: boolean;
 }> {
     if (typeof input === 'string' || input instanceof URL) {
         const resolved = input instanceof URL ? path.normalize(decodeURIComponent(input.pathname)) : input;
@@ -103,6 +104,7 @@ async function materializeDataPackageInput(
         return {
             path: resolved,
             parsedName: path.parse(name || resolved).name,
+            temporary: false,
         };
     }
 
@@ -118,6 +120,7 @@ async function materializeDataPackageInput(
     return {
         path: inputPath,
         parsedName: path.parse(name || inputPath).name,
+        temporary: true,
     };
 }
 
@@ -354,8 +357,9 @@ export class DataPackage {
                 }
             }
         } catch (err) {
-            await zip.close();
+            await zip.close().catch(() => undefined);
             await pkg.destroy();
+            if (source.temporary) await fsp.rm(source.path, { force: true });
             throw err;
         }
 

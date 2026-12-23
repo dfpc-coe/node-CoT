@@ -18,6 +18,7 @@ import {
     InputFeature,
 } from './types/feature.js';
 import { isUnclosedError, normalizeBooleanAttributeValues } from './parser-normalize.js';
+import { assertElement, isXMLName } from './utils/extensions.js';
 import JSONCoT, { Detail } from './types/types.js'
 import CoT from './cot.js';
 import type { CoTOptions } from './cot.js';
@@ -322,6 +323,11 @@ export class CoTParser {
                 protoDetail[field] = isObject(element) ? element._attributes : undefined;
                 delete detail[key]
             }
+        }
+
+        for (const [name, value] of Object.entries(cot.metadata ?? {})) {
+            if (!isXMLName(name)) throw new Err(400, null, `Invalid Metadata: "${name}" is not a valid XML name`);
+            if (isObject(value)) assertElement(value, `metadata.${name}`);
         }
 
         protoDetail.xmlDetail = js2xml({
