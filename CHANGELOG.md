@@ -12,6 +12,12 @@
 
 ### Pending Fixed
 
+### v14.66.0 - 2026-12-22
+
+- :bug: `DataPackage` refuses ZIP entries, Manifest `zipEntry` values, file paths, CoT UIDs and Package UIDs that would resolve outside of the Package's working directory - previously a crafted Data Package could read or write files elsewhere on disk
+- :arrow_up: Build & document with TypeScript 7 alone, replacing `typedoc` with `typedoc-ts7`
+- :bug: Fix lint errors in the GeoJSON date normalization that failed `npm test`
+
 ### v14.65.2 - 2026-12-21
 
 - :bug: Remove the `a-f-G` default from `InputFeature` `properties.type` so that an untyped Polygon or LineString validated with schema defaults is converted to `u-d-f` by `from_geojson` and not to a marker with a companion shape

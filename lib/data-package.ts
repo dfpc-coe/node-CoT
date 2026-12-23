@@ -76,6 +76,20 @@ const checkManifest = (new AJV({
 }))
     .compile<Static<typeof Manifest>>(Manifest);
 
+/**
+ * Resolve a path inside of a directory, refusing any path that would leave it
+ */
+function contained(root: string, entry: string): string {
+    const base = path.resolve(root);
+    const resolved = path.resolve(base, entry);
+
+    if (entry.includes('\0') || (resolved !== base && !resolved.startsWith(base + path.sep))) {
+        throw new Err(400, null, `Data Package path must stay within the Data Package: ${entry}`);
+    }
+
+    return resolved;
+}
+
 async function materializeDataPackageInput(
     input: string | URL | Buffer | Readable,
     name?: string,
@@ -235,7 +249,15 @@ export class DataPackage {
      * calculated Hash
      */
     async hash(entry: string): Promise<string> {
-        return DataPackage.hash(this.path + '/raw/' + entry);
+        return DataPackage.hash(this.#raw(entry));
+    }
+
+    /**
+     * Resolve the on-disk location of a file within the Package, refusing
+     * any path that would leave the Package's working directory
+     */
+    #raw(entry: string): string {
+        return contained(this.path + '/raw', entry);
     }
 
 
@@ -270,57 +292,71 @@ export class DataPackage {
             skipEntryNameValidation: true
         });
 
-        const preentries = await zip.entries();
-        const manifestEntry: unknown = preentries['MANIFEST/manifest.xml'];
+        try {
+            const preentries = await zip.entries();
+            const manifestEntry: unknown = preentries['MANIFEST/manifest.xml'];
 
-        if (opts.strict && manifestEntry === undefined) {
-            throw new Err(400, null, 'No MANIFEST/manifest.xml found in Data Package');
-        }
-
-        await fsp.mkdir(pkg.path + '/raw', { recursive: true });
-        await zip.extract(null, pkg.path + '/raw/');
-
-        if (manifestEntry !== undefined) {
-            const manifest: unknown = xml2js(String(await fsp.readFile(pkg.path + '/raw/MANIFEST/manifest.xml')), { compact: true })
-
-            if (!checkManifest(manifest)) {
-                const [error] = checkManifest.errors ?? [];
-                throw new Err(400, null, `${error?.message} (${error?.instancePath})`);
+            if (opts.strict && manifestEntry === undefined) {
+                throw new Err(400, null, 'No MANIFEST/manifest.xml found in Data Package');
             }
 
-            pkg.version = manifest.MissionPackageManifest._attributes.version;
-
-            if (Array.isArray(manifest.MissionPackageManifest.Contents.Content)) {
-                pkg.contents = manifest.MissionPackageManifest.Contents.Content;
-            } else if (manifest.MissionPackageManifest.Contents.Content) {
-                pkg.contents = [ manifest.MissionPackageManifest.Contents.Content ];
+            for (const name of Object.keys(preentries)) {
+                pkg.#raw(name);
             }
 
-            for (const param of manifest.MissionPackageManifest.Configuration.Parameter) {
-                if (['onReceiveImport', 'onReceiveDelete'].includes(param._attributes.name) && typeof param._attributes.value === 'string') {
-                    pkg.settings[param._attributes.name] = param._attributes.value !== 'false';
-                } else {
-                    pkg.settings[param._attributes.name] = param._attributes.value;
+            await fsp.mkdir(pkg.path + '/raw', { recursive: true });
+            await zip.extract(null, pkg.path + '/raw/');
+
+            if (manifestEntry !== undefined) {
+                const manifest: unknown = xml2js(String(await fsp.readFile(pkg.path + '/raw/MANIFEST/manifest.xml')), { compact: true })
+
+                if (!checkManifest(manifest)) {
+                    const [error] = checkManifest.errors ?? [];
+                    throw new Err(400, null, `${error?.message} (${error?.instancePath})`);
+                }
+
+                pkg.version = manifest.MissionPackageManifest._attributes.version;
+
+                if (Array.isArray(manifest.MissionPackageManifest.Contents.Content)) {
+                    pkg.contents = manifest.MissionPackageManifest.Contents.Content;
+                } else if (manifest.MissionPackageManifest.Contents.Content) {
+                    pkg.contents = [ manifest.MissionPackageManifest.Contents.Content ];
+                }
+
+                for (const content of pkg.contents) {
+                    pkg.#raw(content._attributes.zipEntry);
+                }
+
+                for (const param of manifest.MissionPackageManifest.Configuration.Parameter) {
+                    if (['onReceiveImport', 'onReceiveDelete'].includes(param._attributes.name) && typeof param._attributes.value === 'string') {
+                        pkg.settings[param._attributes.name] = param._attributes.value !== 'false';
+                    } else {
+                        pkg.settings[param._attributes.name] = param._attributes.value;
+                    }
+                }
+
+                for (const [key, value] of Object.entries(manifest.MissionPackageManifest)) {
+                    // Top level properties that are encoded in the class
+                    if (['_attributes', 'Contents', 'Configuration'].includes(key)) continue;
+                    pkg.unknown[key] = value;
+                }
+            } else {
+                pkg.settings.name = source.parsedName;
+                pkg.settings.uid = await this.hash(source.path);
+                pkg.setEphemeral();
+
+                for (const [key, value] of Object.entries(preentries)) {
+                    if (value.isDirectory) continue;
+                    pkg.#addContent(
+                        key,
+                        await pkg.hash(key)
+                    );
                 }
             }
-
-            for (const [key, value] of Object.entries(manifest.MissionPackageManifest)) {
-                // Top level properties that are encoded in the class
-                if (['_attributes', 'Contents', 'Configuration'].includes(key)) continue;
-                pkg.unknown[key] = value;
-            }
-        } else {
-            pkg.settings.name = source.parsedName;
-            pkg.settings.uid = await this.hash(source.path);
-            pkg.setEphemeral();
-
-            for (const [key, value] of Object.entries(preentries)) {
-                if (value.isDirectory) continue;
-                pkg.#addContent(
-                    key,
-                    await pkg.hash(key)
-                );
-            }
+        } catch (err) {
+            await zip.close();
+            await pkg.destroy();
+            throw err;
         }
 
         await zip.close();
@@ -372,7 +408,7 @@ export class DataPackage {
             if (path.parse(content._attributes.zipEntry).ext !== '.cot') continue;
             if (respectIgnore && content._attributes.ignore) continue;
 
-            const cot = CoTParser.from_xml(await fsp.readFile(this.path + '/raw/' + content._attributes.zipEntry));
+            const cot = CoTParser.from_xml(await fsp.readFile(this.#raw(content._attributes.zipEntry)));
 
             cotsMap.set(cot.uid(), cot);
 
@@ -489,13 +525,15 @@ export class DataPackage {
     async getFileBuffer(file: string): Promise<Buffer> {
         if (this.destroyed) throw new Err(400, null, 'Attempt to access Data Package after it has been destroyed');
 
+        const raw = this.#raw(file);
+
         try {
-            await fsp.access(`${this.path}/raw/${file}`)
+            await fsp.access(raw)
         } catch (err) {
             throw new Err(400, err instanceof Error ? err : new Error(String(err)), 'Could not access file in Data Package');
         }
 
-        return fsp.readFile(`${this.path}/raw/${file}`);
+        return fsp.readFile(raw);
     }
 
     /**
@@ -504,13 +542,15 @@ export class DataPackage {
     async getFile(file: string): Promise<Readable> {
         if (this.destroyed) throw new Err(400, null, 'Attempt to access Data Package after it has been destroyed');
 
+        const raw = this.#raw(file);
+
         try {
-            await fsp.access(`${this.path}/raw/${file}`)
+            await fsp.access(raw)
         } catch (err) {
             throw new Err(400, err instanceof Error ? err : new Error(String(err)), 'Could not access file in Data Package');
         }
 
-        return fs.createReadStream(`${this.path}/raw/${file}`)
+        return fs.createReadStream(raw)
     }
 
     /**
@@ -541,9 +581,11 @@ export class DataPackage {
             throw new Err(400, null, 'File path must be a relative path within the Data Package');
         }
 
+        const raw = this.#raw(zipEntry);
+
         this.#addContent(zipEntry, opts.attachment || uid, opts.name, opts.ignore);
-        await fsp.mkdir(path.dirname(`${this.path}/raw/${zipEntry}`), { recursive: true });
-        await fsp.writeFile(`${this.path}/raw/${zipEntry}`, file)
+        await fsp.mkdir(path.dirname(raw), { recursive: true });
+        await fsp.writeFile(raw, file)
     }
 
     /**
@@ -555,10 +597,13 @@ export class DataPackage {
         if (this.destroyed) throw new Err(400, null, 'Attempt to access Data Package after it has been destroyed');
 
         const name = cot.callsign();
+        const uid = cot.raw.event._attributes.uid;
+        const zipEntry = `${uid}/${uid}.cot`;
+        const raw = this.#raw(zipEntry);
 
-        this.#addContent(`${cot.raw.event._attributes.uid}/${cot.raw.event._attributes.uid}.cot`, cot.raw.event._attributes.uid, name, opts?.ignore);
-        await fsp.mkdir(`${this.path}/raw/${cot.raw.event._attributes.uid}/`, { recursive: true });
-        await fsp.writeFile(`${this.path}/raw/${cot.raw.event._attributes.uid}/${cot.raw.event._attributes.uid}.cot`, CoTParser.to_xml(cot))
+        this.#addContent(zipEntry, uid, name, opts?.ignore);
+        await fsp.mkdir(path.dirname(raw), { recursive: true });
+        await fsp.writeFile(raw, CoTParser.to_xml(cot))
     }
 
     /**
@@ -580,12 +625,17 @@ export class DataPackage {
         await fsp.mkdir(this.path + '/raw/MANIFEST', { recursive: true });
         await fsp.writeFile(this.path + '/raw/MANIFEST/manifest.xml', this.manifest());
 
+        const zip = contained(this.path, `${this.settings.uid}.zip`);
+        if (path.dirname(zip) !== path.resolve(this.path)) {
+            throw new Err(400, null, 'Data Package uid cannot contain a path');
+        }
+
         return new Promise((resolve) => {
             const archive = new ZipArchive({ zlib: { level: 9 } });
-            const output = fs.createWriteStream(this.path + `/${this.settings.uid}.zip`)
+            const output = fs.createWriteStream(zip)
             archive.pipe(output);
             output.on('close', () => {
-                resolve(this.path + `/${this.settings.uid}.zip`);
+                resolve(zip);
             });
             archive.directory(this.path + '/raw/', '/');
             void archive.finalize()

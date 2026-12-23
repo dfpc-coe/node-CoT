@@ -5,6 +5,111 @@ import fsp from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import os from 'node:os';
+import nodePath from 'node:path';
+import zlib from 'node:zlib';
+
+const MANIFEST = '<MissionPackageManifest version="2"><Configuration><Parameter name="uid" value="x"/><Parameter name="name" value="x"/></Configuration><Contents>CONTENTS</Contents></MissionPackageManifest>';
+
+/** Build a stored ZIP with entry names written exactly as given */
+function rawZip(entries: Record<string, string>): Buffer {
+    const locals: Buffer[] = [];
+    const centrals: Buffer[] = [];
+    let offset = 0;
+
+    for (const [name, content] of Object.entries(entries)) {
+        const nameBuf = Buffer.from(name);
+        const data = Buffer.from(content);
+        const crc = zlib.crc32(data);
+
+        const local = Buffer.alloc(30);
+        local.writeUInt32LE(0x04034b50, 0);
+        local.writeUInt16LE(20, 4);
+        local.writeUInt32LE(crc, 14);
+        local.writeUInt32LE(data.length, 18);
+        local.writeUInt32LE(data.length, 22);
+        local.writeUInt16LE(nameBuf.length, 26);
+
+        const central = Buffer.alloc(46);
+        central.writeUInt32LE(0x02014b50, 0);
+        central.writeUInt16LE(20, 4);
+        central.writeUInt16LE(20, 6);
+        central.writeUInt32LE(crc, 16);
+        central.writeUInt32LE(data.length, 20);
+        central.writeUInt32LE(data.length, 24);
+        central.writeUInt16LE(nameBuf.length, 28);
+        central.writeUInt32LE(offset, 42);
+
+        locals.push(local, nameBuf, data);
+        centrals.push(central, nameBuf);
+        offset += local.length + nameBuf.length + data.length;
+    }
+
+    const directory = Buffer.concat(centrals);
+    const end = Buffer.alloc(22);
+    end.writeUInt32LE(0x06054b50, 0);
+    end.writeUInt16LE(Object.keys(entries).length, 8);
+    end.writeUInt16LE(Object.keys(entries).length, 10);
+    end.writeUInt32LE(directory.length, 12);
+    end.writeUInt32LE(offset, 16);
+
+    return Buffer.concat([...locals, directory, end]);
+}
+
+test('DataPackage Parsing: refuses a ZIP entry outside the Package', async () => {
+    const outside = nodePath.resolve(os.tmpdir(), `node-cot-escape-${crypto.randomUUID()}.txt`);
+
+    try {
+        await assert.rejects(
+            DataPackage.parse(rawZip({
+                'MANIFEST/manifest.xml': MANIFEST.replace('CONTENTS', ''),
+                [`../../..${outside}`]: 'escaped',
+            })),
+            /must stay within the Data Package/
+        );
+
+        assert.equal(fs.existsSync(outside), false);
+    } finally {
+        await fsp.rm(outside, { force: true });
+    }
+});
+
+test('DataPackage Parsing: refuses a Manifest zipEntry outside the Package', async () => {
+    await assert.rejects(
+        DataPackage.parse(rawZip({
+            'MANIFEST/manifest.xml': MANIFEST.replace('CONTENTS', '<Content ignore="false" zipEntry="../../../../etc/hostname"/>'),
+        })),
+        /must stay within the Data Package/
+    );
+});
+
+test('DataPackage: refuses paths outside the Package', async () => {
+    const pkg = new DataPackage();
+
+    try {
+        await assert.rejects(pkg.getFile('../../../etc/hostname'), /must stay within the Data Package/);
+        await assert.rejects(pkg.getFileBuffer('../../../etc/hostname'), /must stay within the Data Package/);
+        await assert.rejects(pkg.hash('../../../etc/hostname'), /must stay within the Data Package/);
+
+        const cot = await CoTParser.from_geojson({
+            id: '../../escape',
+            type: 'Feature',
+            properties: {},
+            geometry: { type: 'Point', coordinates: [0, 0] }
+        });
+
+        await assert.rejects(pkg.addCoT(cot), /must stay within the Data Package/);
+        assert.deepEqual(pkg.contents, []);
+
+        pkg.settings.uid = '../escape';
+        await assert.rejects(pkg.finalize(), /must stay within the Data Package|cannot contain a path/);
+
+        pkg.settings.uid = 'nested/escape';
+        await assert.rejects(pkg.finalize(), /cannot contain a path/);
+    } finally {
+        await pkg.destroy();
+    }
+});
 
 test(`DataPackage CoT Parsing: CameraCOTs.zip`, async () => {
     const pkg = await DataPackage.parse(fileURLToPath(new URL('./packages/CameraCOTs.zip', import.meta.url)), {

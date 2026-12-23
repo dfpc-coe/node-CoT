@@ -81,8 +81,8 @@ export async function normalize_geojson(
     feature.properties.remarks = remarks;
 
     const now = new Date();
-    const time = iso_date(props.time) || now;
-    const start = iso_date(props.start) || now;
+    const time = iso_date(props.time) ?? now;
+    const start = iso_date(props.start) ?? now;
 
     let stale = iso_date(props.stale);
     if (!stale || stale <= now || stale <= start) {
