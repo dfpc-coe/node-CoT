@@ -12,6 +12,11 @@
 
 ### Pending Fixed
 
+### v14.67.0 - 2026-12-24
+
+- :rocket: `CoTParser.from_xml()` no longer builds a path array for every node while normalizing boolean attributes
+- :arrow_up: Upgrade to ~3x Faster XML Parser
+
 ### v14.66.2 - 2026-12-22
 
 - :bug: `from_geojson` refuses a `flow` tag and `to_proto` refuses `metadata` whose names are not valid XML names - previously such a name was written into the CoT as-is and could add elements or a second event

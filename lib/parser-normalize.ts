@@ -40,19 +40,41 @@ export function visitElementAttributes(
     }
 }
 
-export function normalizeBooleanAttributeValues(input: unknown): void {
-    visitElementAttributes(input, (attributeKey, attributeValue, attributes) => {
-        if (typeof attributeValue !== 'string') {
-            return;
-        }
+function normalizeAttributes(attributes: Record<string, unknown>): void {
+    for (const key in attributes) {
+        if (!Object.hasOwn(attributes, key)) continue;
 
-        const normalized = attributeValue.toLowerCase();
-        if (normalized === 'true') {
-            attributes[attributeKey] = true;
-        } else if (normalized === 'false') {
-            attributes[attributeKey] = false;
+        const value = attributes[key];
+
+        if (typeof value === 'object') {
+            normalizeBooleanAttributeValues(value);
+        } else if (typeof value === 'string' && (value.length === 4 || value.length === 5)) {
+            const normalized = value.toLowerCase();
+            if (normalized === 'true') attributes[key] = true;
+            else if (normalized === 'false') attributes[key] = false;
         }
-    });
+    }
+}
+
+export function normalizeBooleanAttributeValues(input: unknown): void {
+    if (Array.isArray(input)) {
+        for (const value of input) normalizeBooleanAttributeValues(value);
+        return;
+    }
+
+    if (!isRecord(input)) return;
+
+    for (const key in input) {
+        if (!Object.hasOwn(input, key)) continue;
+
+        const value = input[key];
+
+        if (key === '_attributes' && isRecord(value)) {
+            normalizeAttributes(value);
+        } else if (typeof value === 'object') {
+            normalizeBooleanAttributeValues(value);
+        }
+    }
 }
 
 /**
