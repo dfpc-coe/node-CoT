@@ -12,6 +12,10 @@
 
 ### Pending Fixed
 
+### v14.68.0 - 2026-12-25
+
+- :bug: `DataPackage` treats a backslash as a path separator when checking that a path stays within the Package - previously a name such as `a\..\..\file` passed the check and `finalize` wrote it to the ZIP as `a/../../file`, an entry `parse` refuses - reported by vermillion
+
 ### v14.67.0 - 2026-12-24
 
 - :rocket: `CoTParser.from_xml()` no longer builds a path array for every node while normalizing boolean attributes

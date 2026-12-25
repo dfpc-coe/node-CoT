@@ -83,6 +83,39 @@ test('DataPackage Parsing: refuses a Manifest zipEntry outside the Package', asy
     );
 });
 
+test('DataPackage: refuses backslash paths that leave the Package once archived', async () => {
+    await assert.rejects(
+        DataPackage.parse(rawZip({
+            'MANIFEST/manifest.xml': MANIFEST.replace('CONTENTS', ''),
+            'a\\..\\..\\escape.txt': 'escaped',
+        })),
+        /must stay within the Data Package/
+    );
+
+    const pkg = new DataPackage();
+
+    try {
+        await assert.rejects(pkg.addFile(Buffer.from('x'), { name: 'x', path: 'dir/..\\..\\escape.txt' }), /must stay within the Data Package/);
+        await assert.rejects(pkg.addFile(Buffer.from('x'), { uid: 'uid', name: '..\\..\\escape.txt' }), /must stay within the Data Package/);
+
+        const cot = await CoTParser.from_geojson({
+            id: '..\\..\\escape',
+            type: 'Feature',
+            properties: {},
+            geometry: { type: 'Point', coordinates: [0, 0] }
+        });
+
+        await assert.rejects(pkg.addCoT(cot), /must stay within the Data Package/);
+        assert.deepEqual(pkg.contents, []);
+
+        await pkg.addFile(Buffer.from('x'), { uid: 'uid', name: 'dir\\file.txt' });
+        const reparsed = await DataPackage.parse(await pkg.finalize(), { cleanup: false });
+        await reparsed.destroy();
+    } finally {
+        await pkg.destroy();
+    }
+});
+
 test('DataPackage: refuses paths outside the Package', async () => {
     const pkg = new DataPackage();
 

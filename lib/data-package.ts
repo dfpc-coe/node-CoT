@@ -83,7 +83,9 @@ function contained(root: string, entry: string): string {
     const base = path.resolve(root);
     const resolved = path.resolve(base, entry);
 
-    if (entry.includes('\0') || (resolved !== base && !resolved.startsWith(base + path.sep))) {
+    const posix = path.resolve(base, entry.replaceAll('\\', '/'));
+
+    if (entry.includes('\0') || [resolved, posix].some((r) => r !== base && !r.startsWith(base + path.sep))) {
         throw new Err(400, null, `Data Package path must stay within the Data Package: ${entry}`);
     }
 
