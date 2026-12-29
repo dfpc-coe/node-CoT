@@ -65,17 +65,18 @@ export default class Util {
     }
 
     /**
-     * Return a track object with as many defaults as possible
+     * Return a track object containing every value that is defined
      *
-     * @param [course] Speed in degrees from north
-     * @param [speed=0] Speed in m/s
+     * @param [course] Course in degrees from north
+     * @param [speed] Speed in m/s
+     * @param [slope] Slope in degrees
      */
     static cot_track_attr(course?: number, speed?: number, slope?: number): Static<typeof TrackAttributes> {
         const attr: Static<typeof TrackAttributes> = {};
 
-        if (course !== undefined && course !== 0) attr.course = String(course);
-        if (speed !== undefined && speed !== 0) attr.speed = String(speed);
-        if (slope !== undefined && slope !== 0) attr.slope = String(slope);
+        if (course !== undefined) attr.course = String(course);
+        if (speed !== undefined) attr.speed = String(speed);
+        if (slope !== undefined) attr.slope = String(slope);
 
         return attr;
     }

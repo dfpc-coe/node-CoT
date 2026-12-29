@@ -505,3 +505,29 @@ test('CoTParser.from_geojson - schema defaults do not assign a type to an untype
     assert.equal(cot.raw.event._attributes.type, 'u-d-f');
     assert.equal(cot.raw.event.detail?.shape, undefined);
 });
+
+function trackFeature(props: object) {
+    return {
+        id: '123',
+        type: 'Feature' as const,
+        properties: { type: 'a-f-A', callsign: 'Track', ...props },
+        geometry: { type: 'Point' as const, coordinates: [174.7, -41.3, 0] }
+    };
+}
+
+test('CoTParser.from_geojson - track keeps zero values', async () => {
+    const north = await CoTParser.from_geojson(trackFeature({ course: 0, speed: 100 }));
+    assert.deepEqual(north.raw.event.detail?.track, { _attributes: { course: '0', speed: '100' } });
+
+    const stopped = await CoTParser.from_geojson(trackFeature({ course: 90, speed: 0, slope: 0 }));
+    assert.deepEqual(stopped.raw.event.detail?.track, { _attributes: { course: '90', speed: '0', slope: '0' } });
+
+    const xml = CoTParser.to_xml(await CoTParser.from_geojson(trackFeature({ course: 0 })));
+    assert.match(xml, /<track course="0"\/>/);
+
+    const roundtrip = await CoTParser.to_geojson(CoTParser.from_xml(xml));
+    assert.equal(roundtrip.properties.course, 0);
+
+    const none = await CoTParser.from_geojson(trackFeature({}));
+    assert.equal(none.raw.event.detail?.track, undefined);
+});

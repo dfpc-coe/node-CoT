@@ -5,7 +5,7 @@ import { Type } from '@sinclair/typebox'
 import Err from '@openaddresses/batch-error';
 import { ZipArchive } from '@archiver/archiver';
 import StreamZip from 'node-stream-zip'
-import { Readable } from 'node:stream';
+import { Readable, Transform } from 'node:stream';
 import CoT from './cot.js';
 import { CoTParser } from './parser.js';
 import { xml2js, js2xml } from '@tak-ps/xml-js';
@@ -14,6 +14,9 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import AJV from 'ajv';
+
+const DEFAULT_MAX_SIZE = 10 * 1024 ** 3;
+const DEFAULT_MAX_ENTRIES = 100_000;
 
 export const Parameter = Type.Object({
     _attributes: Type.Object({
@@ -275,6 +278,8 @@ export class DataPackage {
      * @param [opts.strict] By default the DataPackage must contain a manifest file, turning strict mode off will generate a manifest based on the contents of the file
      * @param [opts.cleanup] If the Zip is parsed as a DataSync successfully, remove the initial zip file or temporary upload materialization
      * @param [opts.name] Optional input filename used for manifest-less archives when parsing from in-memory data
+     * @param [opts.maxSize] Largest total extracted size in bytes, 10 GiB by default
+     * @param [opts.maxEntries] Largest number of ZIP entries, 100,000 by default
      */
     static async parse(
         input: string | URL | Buffer | Readable,
@@ -282,11 +287,16 @@ export class DataPackage {
             strict?: boolean
             cleanup?: boolean
             name?: string
+            maxSize?: number
+            maxEntries?: number
         }
     ): Promise<DataPackage> {
         opts ??= {};
         opts.strict ??= true;
         opts.cleanup ??= true;
+
+        const maxSize = opts.maxSize ?? DEFAULT_MAX_SIZE;
+        const maxEntries = opts.maxEntries ?? DEFAULT_MAX_ENTRIES;
 
         const source = await materializeDataPackageInput(input, opts.name);
 
@@ -305,12 +315,49 @@ export class DataPackage {
                 throw new Err(400, null, 'No MANIFEST/manifest.xml found in Data Package');
             }
 
-            for (const name of Object.keys(preentries)) {
-                pkg.#raw(name);
+            const names = Object.keys(preentries);
+
+            if (names.length > maxEntries) {
+                throw new Err(400, null, `Data Package exceeds the limit of ${maxEntries} entries`);
             }
 
+            const tooLarge = (): Err => new Err(400, null, `Data Package exceeds the extracted size limit of ${maxSize} bytes`);
+
+            let declared = 0;
+            for (const name of names) {
+                pkg.#raw(name);
+                declared += preentries[name].size;
+            }
+
+            if (declared > maxSize) throw tooLarge();
+
             await fsp.mkdir(pkg.path + '/raw', { recursive: true });
-            await zip.extract(null, pkg.path + '/raw/');
+
+            let written = 0;
+            const meter = (): Transform => new Transform({
+                transform(chunk: Buffer, _encoding, callback): void {
+                    written += chunk.length;
+                    callback(written > maxSize ? tooLarge() : null, chunk);
+                }
+            });
+
+            for (const name of names) {
+                const entry = preentries[name];
+                const dest = pkg.#raw(name);
+
+                if (entry.isDirectory) {
+                    await fsp.mkdir(dest, { recursive: true });
+                    continue;
+                }
+
+                await fsp.mkdir(path.dirname(dest), { recursive: true });
+
+                await pipeline(
+                    await zip.stream(entry),
+                    meter(),
+                    fs.createWriteStream(dest)
+                );
+            }
 
             if (manifestEntry !== undefined) {
                 const manifest: unknown = xml2js(String(await fsp.readFile(pkg.path + '/raw/MANIFEST/manifest.xml')), { compact: true })

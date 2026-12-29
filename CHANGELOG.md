@@ -12,6 +12,11 @@
 
 ### Pending Fixed
 
+### v14.69.0 - 2026-12-29
+
+- :rocket: `DataPackage.parse` limits the total extracted size (`maxSize`, 10 GiB by default) and the number of ZIP entries (`maxEntries`, 100,000 by default), counting bytes as they are written - previously a small archive could expand without limit
+- :bug: `from_geojson` writes `course`, `speed` and `slope` values of `0` to `<track>` - previously a `0` was left out, so a course of due north was lost and a Feature with only zero values produced an empty `<track/>` - reported by chriselsen
+
 ### v14.68.0 - 2026-12-25
 
 - :bug: `DataPackage` treats a backslash as a path separator when checking that a path stays within the Package - previously a name such as `a\..\..\file` passed the check and `finalize` wrote it to the ZIP as `a/../../file`, an entry `parse` refuses - reported by vermillion
@@ -307,7 +312,7 @@
 ### v14.28.0 - 2026-02-27
 
 - :rocket: If a `LineString` feature is provided that happens to have the same first and end coordinate, TAK will treat it as a polygon as the U-D type doesn't differentiate
-           Set fillOpacity: 0 for LineString features to ensure they at least look correct. When it is parsed back into GeoJSON it will "become" a polygon which will need to 
+           Set fillOpacity: 0 for LineString features to ensure they at least look correct. When it is parsed back into GeoJSON it will "become" a polygon which will need to
            be handled by downstream users if they want to maintain the original geometry type
 
 ### v14.27.0 - 2026-02-26

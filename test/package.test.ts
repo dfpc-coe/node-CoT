@@ -12,7 +12,7 @@ import zlib from 'node:zlib';
 const MANIFEST = '<MissionPackageManifest version="2"><Configuration><Parameter name="uid" value="x"/><Parameter name="name" value="x"/></Configuration><Contents>CONTENTS</Contents></MissionPackageManifest>';
 
 /** Build a stored ZIP with entry names written exactly as given */
-function rawZip(entries: Record<string, string>): Buffer {
+function rawZip(entries: Record<string, string>, declared?: number): Buffer {
     const locals: Buffer[] = [];
     const centrals: Buffer[] = [];
     let offset = 0;
@@ -25,9 +25,13 @@ function rawZip(entries: Record<string, string>): Buffer {
         const local = Buffer.alloc(30);
         local.writeUInt32LE(0x04034b50, 0);
         local.writeUInt16LE(20, 4);
-        local.writeUInt32LE(crc, 14);
-        local.writeUInt32LE(data.length, 18);
-        local.writeUInt32LE(data.length, 22);
+        if (declared === undefined) {
+            local.writeUInt32LE(crc, 14);
+            local.writeUInt32LE(data.length, 18);
+            local.writeUInt32LE(data.length, 22);
+        } else {
+            local.writeUInt16LE(0x8, 6);
+        }
         local.writeUInt16LE(nameBuf.length, 26);
 
         const central = Buffer.alloc(46);
@@ -36,7 +40,7 @@ function rawZip(entries: Record<string, string>): Buffer {
         central.writeUInt16LE(20, 6);
         central.writeUInt32LE(crc, 16);
         central.writeUInt32LE(data.length, 20);
-        central.writeUInt32LE(data.length, 24);
+        central.writeUInt32LE(declared ?? data.length, 24);
         central.writeUInt16LE(nameBuf.length, 28);
         central.writeUInt32LE(offset, 42);
 
@@ -640,4 +644,51 @@ test('DataPackage Parsing: a failed parse removes its temporary input', async ()
 
     const left = (await fsp.readdir(os.tmpdir())).filter((entry) => entry.endsWith('.nodecotleak'));
     assert.deepEqual(left, []);
+});
+
+async function packageDirs(): Promise<string[]> {
+    const dirs = [];
+    for (const entry of await fsp.readdir(os.tmpdir())) {
+        if (fs.existsSync(nodePath.resolve(os.tmpdir(), entry, 'raw'))) dirs.push(entry);
+    }
+    return dirs;
+}
+
+test('DataPackage Parsing: refuses a ZIP over the extracted size limit', async () => {
+    const zip = rawZip({
+        'MANIFEST/manifest.xml': MANIFEST.replace('CONTENTS', '<Content ignore="false" zipEntry="big.txt"/>'),
+        'big.txt': 'a'.repeat(4096),
+    });
+
+    const before = await packageDirs();
+
+    await assert.rejects(DataPackage.parse(zip, { maxSize: 1024 }), /exceeds the extracted size limit/);
+
+    assert.deepEqual(await packageDirs(), before);
+
+    const pkg = await DataPackage.parse(zip, { maxSize: 8192 });
+    assert.equal(String(await fsp.readFile(nodePath.resolve(pkg.path, 'raw/big.txt'))).length, 4096);
+    await pkg.destroy();
+});
+
+test('DataPackage Parsing: refuses a ZIP whose entries are larger than they declare', async () => {
+    const zip = rawZip({
+        'big.txt': 'a'.repeat(256 * 1024),
+    }, 1);
+
+    const before = await packageDirs();
+
+    await assert.rejects(DataPackage.parse(zip, { strict: false, maxSize: 1024 }), /exceeds the extracted size limit/);
+
+    assert.deepEqual(await packageDirs(), before);
+});
+
+test('DataPackage Parsing: refuses a ZIP over the entry limit', async () => {
+    const zip = rawZip({
+        'MANIFEST/manifest.xml': MANIFEST.replace('CONTENTS', ''),
+        'a.txt': 'a',
+        'b.txt': 'b',
+    });
+
+    await assert.rejects(DataPackage.parse(zip, { maxEntries: 2 }), /exceeds the limit of 2 entries/);
 });
