@@ -531,3 +531,16 @@ test('CoTParser.from_geojson - track keeps zero values', async () => {
     const none = await CoTParser.from_geojson(trackFeature({}));
     assert.equal(none.raw.event.detail?.track, undefined);
 });
+
+test('CoTParser.from_geojson - a custom role survives a GeoJSON round trip', async () => {
+    const attributes = { name: 'Cyan', role: 'HQ', customRole: 'Safety', customRoleAbbreviation: 'SO' };
+
+    const cot = await CoTParser.from_geojson(trackFeature({ group: { ...attributes } }));
+    assert.deepEqual(cot.raw.event.detail?.__group?._attributes, attributes);
+
+    const xml = await CoTParser.to_geojson(CoTParser.from_xml(CoTParser.to_xml(cot)));
+    assert.deepEqual(xml.properties.group, attributes);
+
+    const proto = await CoTParser.to_geojson(await CoTParser.from_proto(await CoTParser.to_proto(cot)));
+    assert.deepEqual(proto.properties.group, attributes);
+});

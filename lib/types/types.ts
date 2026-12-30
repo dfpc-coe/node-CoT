@@ -604,7 +604,13 @@ export const FlowTags = Type.Any();
 
 export const GroupAttributes = Type.Object({
     name: Type.String(),
-    role: Type.String()
+    role: Type.String(),
+    customRole: Type.Optional(Type.String({
+        description: 'Name of a role from an ATAK role file, `role` then holds its fallback'
+    })),
+    customRoleAbbreviation: Type.Optional(Type.String({
+        description: 'Letters ATAK shows in the team dot for `customRole`'
+    }))
 })
 
 export const Group = Type.Object({
