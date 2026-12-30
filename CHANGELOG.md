@@ -12,6 +12,8 @@
 
 ### Pending Fixed
 
+- :bug: `from_geojson` keeps the `customRole` and `customRoleAbbreviation` attributes of `<__group>` - previously they were removed, so a custom ATAK role was reduced to its fallback role - reported by chriselsen
+
 ### v14.69.0 - 2026-12-29
 
 - :rocket: `DataPackage.parse` limits the total extracted size (`maxSize`, 10 GiB by default) and the number of ZIP entries (`maxEntries`, 100,000 by default), counting bytes as they are written - previously a small archive could expand without limit
