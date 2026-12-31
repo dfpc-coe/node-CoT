@@ -12,6 +12,10 @@
 
 ### Pending Fixed
 
+### v14.72.0 - 2026-12-31
+
+- :bug: `from_geojson` writes `properties.ce` to `<point ce>` - previously it was removed from the Feature and the point always carried `9999999` - reported by chriselsen
+
 ### v14.71.0 - 2026-12-31
 
 - :tada: Add `@tak-ps/node-cot/geoid` with `geoidHeight`, `haeToMsl` and `mslToHae`, backed by a 1 degree EGM96 grid, to move heights between the WGS84 ellipsoid (CoT `hae`) and mean sea level

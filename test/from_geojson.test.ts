@@ -544,3 +544,24 @@ test('CoTParser.from_geojson - a custom role survives a GeoJSON round trip', asy
     const proto = await CoTParser.to_geojson(await CoTParser.from_proto(await CoTParser.to_proto(cot)));
     assert.deepEqual(proto.properties.group, attributes);
 });
+
+test('CoTParser.from_geojson - Circular Error', async () => {
+    const feat = {
+        type: 'Feature' as const,
+        properties: { ce: 8 },
+        geometry: { type: 'Point' as const, coordinates: [1.1, 2.2] }
+    };
+
+    const cot = await CoTParser.from_geojson(feat);
+
+    assert.equal(cot.raw.event.point._attributes.ce, 8);
+    assert.equal(feat.properties.ce, 8);
+
+    const unknown = await CoTParser.from_geojson({
+        type: 'Feature',
+        properties: {},
+        geometry: { type: 'Point', coordinates: [1.1, 2.2] }
+    });
+
+    assert.equal(unknown.raw.event.point._attributes.ce, 9999999);
+});

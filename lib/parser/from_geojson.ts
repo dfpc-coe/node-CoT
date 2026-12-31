@@ -616,6 +616,10 @@ export async function from_geojson(
         }
     }
 
+    if (feature.properties.ce !== undefined) {
+        cot.event.point._attributes.ce = feature.properties.ce;
+    }
+
     if (feature.properties.extensions) {
         writeExtensions(cot.event.detail, jsonClone(feature.properties.extensions));
     }

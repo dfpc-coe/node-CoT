@@ -163,6 +163,9 @@ export const Properties = Type.Object({
     start: Type.String(),
     stale: Type.String(),
     center: Position,
+    ce: Type.Optional(Type.Number({
+        description: 'Circular Error of the position in meters'
+    })),
     minzoom: Type.Optional(Type.Number()),
     maxzoom: Type.Optional(Type.Number()),
     rotate: Type.Optional(Type.Boolean()),
