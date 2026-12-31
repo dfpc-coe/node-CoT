@@ -12,6 +12,10 @@
 
 ### Pending Fixed
 
+### v14.71.0 - 2026-12-31
+
+- :tada: Add `@tak-ps/node-cot/geoid` with `geoidHeight`, `haeToMsl` and `mslToHae`, backed by a 1 degree EGM96 grid, to move heights between the WGS84 ellipsoid (CoT `hae`) and mean sea level
+
 ### v14.70.0 - 2026-12-30
 
 - :bug: `from_geojson` keeps the `customRole` and `customRoleAbbreviation` attributes of `<__group>` - previously they were removed, so a custom ATAK role was reduced to its fallback role - reported by chriselsen

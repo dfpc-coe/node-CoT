@@ -15,6 +15,7 @@
         },
         "./cot": "./dist/lib/cot.js",
         "./2525": "./dist/lib/utils/2525.js",
+        "./geoid": "./dist/lib/utils/geoid.js",
         "./normalize_geojson": "./dist/lib/parser/normalize_geojson.js",
         "./from_geojson": "./dist/lib/parser/from_geojson.js",
         "./to_geojson": "./dist/lib/parser/to_geojson.js"
